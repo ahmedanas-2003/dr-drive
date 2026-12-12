@@ -144,9 +144,12 @@ def test_lane_changes_follow_the_sensor_not_fixed_positions():
 
     fw.FakeWorld.__init__ = moved
     try:
-        result, _, _ = run(load_control_params(CONFIG), task=2, log=False)
+        p = load_control_params(CONFIG)
+        result, _, _ = run(p, task=2, log=False)
     finally:
         fw.FakeWorld.__init__ = original
     changes = [e for e in result['events'] if e[2].startswith('LANE_CHANGE')]
     assert result['finished'] and not result['collision']
-    assert 3.5 < changes[0][1] < 4.0 and 7.0 < changes[1][1] < 7.5   # ~1.2 m before each box
+    trig = p['trigger_distance']                  # near face of box minus sensor offset (0.21)
+    assert 4.64 - trig - 0.05 < changes[0][1] < 4.64 - trig + 0.3
+    assert 8.14 - trig - 0.05 < changes[1][1] < 8.14 - trig + 0.3

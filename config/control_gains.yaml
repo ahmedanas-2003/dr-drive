@@ -17,19 +17,21 @@ control:
     kp: 0.3                       # tuned in sim (task_sim/fake world): 1.0 zig-zags
     ki: 0.8                       # removes a 20% speed loss without overshoot problems
     kd: 0.0
-    v_target: 0.35                # m/s nominal
+    v_target: 0.55                # m/s, chosen in C7 (sim limit ~0.75, ultrasonic range)
 
   # Lane-change manoeuvre
   lane_change:
-    trigger_distance: 1.2         # m before obstacle to start the manoeuvre
+    trigger_distance: 1.2         # m, MINIMUM; increased automatically at higher speed
     max_yaw_rate: 1.0             # rad/s
     settle_tolerance: 0.05        # m, accepted lateral offset after the change
-    length: 1.0                   # m of forward travel used for the 0.40 m sideways shift
+    length: 1.0                   # m, MINIMUM travel for the 0.40 m shift; longer at higher speed
+    clearance: 0.3                # m to the box when the change is complete
     settle_extra: 0.5             # m of extra travel after which the change ends even if not settled
 
   # Obstacle handling (ultrasonic, via /perception/obstacles)
   obstacle:
     confirm_count: 3              # readings in a row needed to accept an obstacle (debounce)
+    reading_period: 0.1           # s between ultrasonic readings (HC-SR04 at 10 Hz)
     confidence_min: 0.5           # ignore obstacle readings below this confidence
     stop_distance: 0.30           # m, closer than this -> OBSTACLE_STOP (safety)
 

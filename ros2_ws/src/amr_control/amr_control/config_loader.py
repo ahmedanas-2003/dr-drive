@@ -4,13 +4,31 @@ The files keep the leader's own layout (config/README.md allows "an explicit loa
 so we read them with PyYAML instead of converting them to ROS parameter files.
 """
 
+import math
 import os
 import yaml
+
+QUINTIC_PEAK_BEND = 10 * math.sqrt(3) / 3   # max of s''(xi) for the quintic lane change (5.77)
 
 
 def _read(config_dir, name):
     with open(os.path.join(config_dir, name)) as f:
         return yaml.safe_load(f)
+
+
+def lane_change_geometry(v, shift, length_min, max_yaw_rate, trigger_min,
+                         confirm_count, reading_period, clearance):
+    """Lane-change length and trigger distance needed at speed v.
+
+    length : long enough that the peak turn rate v * shift * 5.77 / L^2 stays
+             below 80% of max_yaw_rate (so the robot can follow the planned path).
+    trigger: far enough ahead to confirm the obstacle, do the whole change,
+             and still keep `clearance` metres to the box.
+    """
+    length = max(length_min, math.sqrt(v * abs(shift) * QUINTIC_PEAK_BEND /
+                                       (0.8 * max_yaw_rate)))
+    trigger = max(trigger_min, length + v * confirm_count * reading_period + clearance)
+    return length, trigger
 
 
 def load_control_params(config_dir):
@@ -25,6 +43,10 @@ def load_control_params(config_dir):
     obs = ctrl['obstacle']
     safe = ctrl['safety']
     lim = ctrl['limits']
+    lane_width = lanes['track']['lane_width']
+    change_length, trigger = lane_change_geometry(
+        spd['v_target'], lane_width, lc['length'], lc['max_yaw_rate'],
+        lc['trigger_distance'], obs['confirm_count'], obs['reading_period'], lc['clearance'])
     return {
         # lateral (Stanley)
         'k_heading': lat['k_heading'],
@@ -37,11 +59,11 @@ def load_control_params(config_dir):
         # limits: use the stricter of the robot limit and the controller limit
         'v_max': min(robot['v_max'], lim['max_linear']),
         'omega_max': min(robot['omega_max'], lim['max_angular']),
-        # lane change
-        'trigger_distance': lc['trigger_distance'],
+        # lane change (length and trigger grow with speed, see lane_change_geometry)
+        'trigger_distance': trigger,
         'max_yaw_rate': lc['max_yaw_rate'],
         'settle_tolerance': lc['settle_tolerance'],
-        'change_length': lc['length'],
+        'change_length': change_length,
         'settle_extra': lc['settle_extra'],
         # obstacles
         'obstacle_confirm': obs['confirm_count'],
@@ -53,6 +75,6 @@ def load_control_params(config_dir):
         'pose_timeout': safe['pose_timeout'],
         'lane_lost_fault': safe['lane_lost_fault'],
         # track
-        'lane_width': lanes['track']['lane_width'],
+        'lane_width': lane_width,
         'finish_distance': lanes['track']['track_length'] + ctrl['mission']['finish_margin'],
     }
