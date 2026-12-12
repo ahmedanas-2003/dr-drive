@@ -1,6 +1,7 @@
-"""Mission state machine. Task 1 rule for now: IDLE -> LANE_FOLLOW_RIGHT once a lane is seen.
+"""Mission state machine node: runs MissionLogic at 10 Hz and publishes /mission/state.
 
-The Task 2 transitions (obstacle -> lane change -> return -> finish) come in step C6.
+All decisions are in mission_logic.py (pure Python, unit-tested). This node only
+collects the inputs from ROS topics and publishes the result.
 """
 
 import rclpy
@@ -9,6 +10,7 @@ from nav_msgs.msg import Odometry
 from amr_interfaces.msg import LaneDetection, ObstacleArray, MissionState
 
 from amr_control.config_loader import load_control_params
+from amr_control.mission_logic import MissionLogic
 from amr_control import mission_states as ms
 
 
@@ -23,11 +25,12 @@ class MissionFsmNode(Node):
             raise RuntimeError('parameter config_dir is empty: start with the launch file, or '
                                'add  --ros-args -p config_dir:=$HOME/dr-drive/config')
         self.p = load_control_params(config_dir)
+        self.logic = MissionLogic(self.p)
 
-        self.state = ms.IDLE
         self.lane = None
-        self.obstacles = None
-        self.estimate = None
+        self.lane_time = None
+        self.last_good_lane = None
+        self.x = None                    # odometry forward position
 
         # Inputs (HANDBOOK 9.3)
         self.create_subscription(LaneDetection, '/perception/lane', self.on_lane, 10)
@@ -42,27 +45,38 @@ class MissionFsmNode(Node):
 
     def on_lane(self, msg):
         self.lane = msg
+        self.lane_time = self.get_clock().now()
+        if msg.confidence >= self.p['confidence_min']:
+            self.last_good_lane = self.lane_time
 
     def on_obstacles(self, msg):
-        self.obstacles = msg
+        # every reading counts toward the debounce (confirm_count in a row)
+        self.logic.on_obstacles([(o.range, o.confidence) for o in msg.obstacles])
 
     def on_estimate(self, msg):
-        self.estimate = msg
+        self.x = msg.pose.pose.position.x
 
-    def set_state(self, new):
-        if new != self.state:
-            self.get_logger().info(f'{ms.NAMES[self.state]} -> {ms.NAMES[new]}')
-            self.state = new
+    def seconds_since(self, stamp):
+        if stamp is None:
+            return float('inf')
+        return (self.get_clock().now() - stamp).nanoseconds * 1e-9
 
     def step(self):
-        if self.state == ms.IDLE and self.lane is not None \
-                and self.lane.confidence >= self.p['confidence_min']:
-            self.set_state(ms.LANE_FOLLOW_RIGHT)
+        lane_age = self.seconds_since(self.lane_time)
+        lane_ok = self.lane is not None and lane_age <= self.p['lane_timeout'] \
+            and self.lane.confidence >= self.p['confidence_min']
+        lane_e_y = self.lane.lateral_offset if lane_ok else None
+        lost_for = 0.0 if lane_ok else self.seconds_since(self.last_good_lane)
+
+        old = self.logic.state
+        new = self.logic.step(lane_ok, lane_e_y, lost_for, self.x)
+        if new != old:
+            self.get_logger().info(f'{ms.NAMES[old]} -> {ms.NAMES[new]}')
 
         msg = MissionState()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.state = self.state
-        msg.description = ms.NAMES[self.state]
+        msg.state = new
+        msg.description = ms.NAMES[new]
         self.state_pub.publish(msg)
 
 

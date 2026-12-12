@@ -1,7 +1,11 @@
-"""Motion controller: Stanley lane following -> /cmd_vel (Task 1).
+"""Motion controller: Stanley + speed PI -> /cmd_vel.
 
-Lane change (Task 2) and the speed PI are added in later steps.
+FOLLOWING states : Stanley on the camera lane measurement (Task 1 and Task 2).
+CHANGING states  : Stanley along a planned 0.40 m sideways path, using odometry.
+Anything else    : stopped.
 """
+
+import math
 
 import rclpy
 from rclpy.node import Node
@@ -10,8 +14,15 @@ from nav_msgs.msg import Odometry
 from amr_interfaces.msg import LaneDetection, ObstacleArray, MissionState
 
 from amr_control.config_loader import load_control_params
-from amr_control.control_law import lane_follow_command
+from amr_control.controller import MotionController
 from amr_control import mission_states as ms
+
+DT = 0.05   # control period (s), 20 Hz
+
+
+def yaw_from_quaternion(q):
+    """Heading (rad) from a ROS quaternion, rotation about the vertical axis only."""
+    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
 class MotionControllerNode(Node):
@@ -28,10 +39,14 @@ class MotionControllerNode(Node):
         self.p = load_control_params(config_dir)
         self.get_logger().info(f'control params: {self.p}')
 
+        self.controller = MotionController(self.p, DT)
+
         self.lane = None
         self.lane_time = None            # when the last lane message arrived
         self.obstacles = None
-        self.state = None
+        self.pose = None                 # (x, y, yaw) from /state_estimate
+        self.speed = None                # measured forward speed (m/s)
+        self.pose_time = None
         self.mission = ms.IDLE
 
         # Inputs (HANDBOOK 9.3)
@@ -44,9 +59,8 @@ class MotionControllerNode(Node):
         # Output
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
 
-        # Control loop at 20 Hz
-        self.create_timer(0.05, self.control_loop)
-        self.get_logger().info('motion_controller_node started (Stanley lane following)')
+        self.create_timer(DT, self.control_loop)
+        self.get_logger().info('motion_controller_node started (Stanley + speed PI)')
 
     def on_lane(self, msg):
         self.lane = msg
@@ -56,17 +70,25 @@ class MotionControllerNode(Node):
         self.obstacles = msg
 
     def on_state(self, msg):
-        self.state = msg
+        pos = msg.pose.pose.position
+        self.pose = (pos.x, pos.y, yaw_from_quaternion(msg.pose.pose.orientation))
+        self.speed = msg.twist.twist.linear.x
+        self.pose_time = self.get_clock().now()
 
     def on_mission(self, msg):
         self.mission = msg.state
 
+    def age(self, stamp):
+        if stamp is None:
+            return None
+        return (self.get_clock().now() - stamp).nanoseconds * 1e-9
+
     def control_loop(self):
-        v, w = 0.0, 0.0                                   # default: stopped
-        if self.mission in ms.DRIVING and self.lane is not None:
-            age = (self.get_clock().now() - self.lane_time).nanoseconds * 1e-9
-            v, w = lane_follow_command(self.lane.lateral_offset, self.lane.heading_error,
-                                       self.lane.confidence, age, self.p)
+        lane = None
+        if self.lane is not None:
+            lane = (self.lane.lateral_offset, self.lane.heading_error, self.lane.confidence)
+        v, w = self.controller.step(self.mission, lane, self.age(self.lane_time),
+                                    self.pose, self.age(self.pose_time), self.speed)
         cmd = Twist()
         cmd.linear.x = v
         cmd.angular.z = w

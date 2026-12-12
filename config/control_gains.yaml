@@ -14,8 +14,8 @@ control:
 
   # Longitudinal (speed) PID
   speed_pid:
-    kp: 1.0
-    ki: 0.1
+    kp: 0.3                       # tuned in sim (task_sim/fake world): 1.0 zig-zags
+    ki: 0.8                       # removes a 20% speed loss without overshoot problems
     kd: 0.0
     v_target: 0.35                # m/s nominal
 
@@ -24,10 +24,24 @@ control:
     trigger_distance: 1.2         # m before obstacle to start the manoeuvre
     max_yaw_rate: 1.0             # rad/s
     settle_tolerance: 0.05        # m, accepted lateral offset after the change
+    length: 1.0                   # m of forward travel used for the 0.40 m sideways shift
+    settle_extra: 0.5             # m of extra travel after which the change ends even if not settled
+
+  # Obstacle handling (ultrasonic, via /perception/obstacles)
+  obstacle:
+    confirm_count: 3              # readings in a row needed to accept an obstacle (debounce)
+    confidence_min: 0.5           # ignore obstacle readings below this confidence
+    stop_distance: 0.30           # m, closer than this -> OBSTACLE_STOP (safety)
+
+  # Mission
+  mission:
+    finish_margin: 0.30           # m driven past track_length before FINISHED
 
   # Safety (control owns): stop if the lane message is older than this
   safety:
     lane_timeout: 0.5             # s
+    pose_timeout: 0.5             # s, stop a lane change if /state_estimate is older than this
+    lane_lost_fault: 2.0          # s without a lane while following -> FAULT (waits, resumes)
 
   # Clamps (mirror robot_params limits)
   limits:
