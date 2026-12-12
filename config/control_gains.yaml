@@ -25,6 +25,10 @@ control:
     max_yaw_rate: 1.0             # rad/s
     settle_tolerance: 0.05        # m, accepted lateral offset after the change
 
+  # Safety (control owns): stop if the lane message is older than this
+  safety:
+    lane_timeout: 0.5             # s
+
   # Clamps (mirror robot_params limits)
   limits:
     max_linear: 0.60

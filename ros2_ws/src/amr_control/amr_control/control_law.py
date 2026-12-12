@@ -29,3 +29,16 @@ def clamp(value, low, high):
 def limit_cmd(v, omega, v_max, omega_max):
     """Apply HANDBOOK 10.5: 0 <= v <= v_max, -omega_max <= omega <= omega_max."""
     return clamp(v, 0.0, v_max), clamp(omega, -omega_max, omega_max)
+
+
+def lane_follow_command(e_y, e_psi, confidence, lane_age, p):
+    """One control step for lane following. Returns (v, omega).
+
+    p is the flat parameter dict from config_loader.load_control_params().
+    Safety first: no fresh, confident lane -> stop.
+    """
+    if lane_age is None or lane_age > p['lane_timeout'] or confidence < p['confidence_min']:
+        return 0.0, 0.0
+    v = p['v_target']
+    omega = stanley_omega(e_y, e_psi, v, p['k_heading'], p['k_cross_track'], p['k_soft'])
+    return limit_cmd(v, omega, p['v_max'], p['omega_max'])

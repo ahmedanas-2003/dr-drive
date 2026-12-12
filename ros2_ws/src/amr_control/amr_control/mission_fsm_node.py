@@ -1,19 +1,15 @@
-"""Skeleton of the mission state machine: right wiring, always IDLE for now."""
+"""Mission state machine. Task 1 rule for now: IDLE -> LANE_FOLLOW_RIGHT once a lane is seen.
+
+The Task 2 transitions (obstacle -> lane change -> return -> finish) come in step C6.
+"""
 
 import rclpy
 from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from amr_interfaces.msg import LaneDetection, ObstacleArray, MissionState
 
-# Mission FSM states (HANDBOOK 10.2)
-IDLE = 0
-LANE_FOLLOW_RIGHT = 1
-LANE_FOLLOW_LEFT = 2
-LANE_CHANGE_LEFT = 3
-LANE_CHANGE_RIGHT = 4
-OBSTACLE_STOP = 5
-FINISHED = 6
-FAULT = 7
+from amr_control.config_loader import load_control_params
+from amr_control import mission_states as ms
 
 
 class MissionFsmNode(Node):
@@ -21,7 +17,14 @@ class MissionFsmNode(Node):
 
     def __init__(self):
         super().__init__('mission_fsm_node')
-        self.state = IDLE
+
+        config_dir = self.declare_parameter('config_dir', '').value
+        if not config_dir:
+            raise RuntimeError('parameter config_dir is empty: start with the launch file, or '
+                               'add  --ros-args -p config_dir:=$HOME/dr-drive/config')
+        self.p = load_control_params(config_dir)
+
+        self.state = ms.IDLE
         self.lane = None
         self.obstacles = None
         self.estimate = None
@@ -32,10 +35,10 @@ class MissionFsmNode(Node):
                                  self.on_obstacles, 10)
         self.create_subscription(Odometry, '/state_estimate', self.on_estimate, 10)
 
-        # Output
+        # Output: 10 Hz, so the controller reacts quickly to a state change
         self.state_pub = self.create_publisher(MissionState, '/mission/state', 10)
-        self.create_timer(1.0, self.publish_state)
-        self.get_logger().info('mission_fsm_node started (skeleton: always IDLE)')
+        self.create_timer(0.1, self.step)
+        self.get_logger().info('mission_fsm_node started in IDLE')
 
     def on_lane(self, msg):
         self.lane = msg
@@ -46,11 +49,20 @@ class MissionFsmNode(Node):
     def on_estimate(self, msg):
         self.estimate = msg
 
-    def publish_state(self):
+    def set_state(self, new):
+        if new != self.state:
+            self.get_logger().info(f'{ms.NAMES[self.state]} -> {ms.NAMES[new]}')
+            self.state = new
+
+    def step(self):
+        if self.state == ms.IDLE and self.lane is not None \
+                and self.lane.confidence >= self.p['confidence_min']:
+            self.set_state(ms.LANE_FOLLOW_RIGHT)
+
         msg = MissionState()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.state = self.state
-        msg.description = 'IDLE'
+        msg.description = ms.NAMES[self.state]
         self.state_pub.publish(msg)
 
 
