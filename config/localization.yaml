@@ -1,0 +1,25 @@
+# localization.yaml — ROS 2 SSOT parameters for amr_localization/localization_node
+# Physical wheel_radius & wheelbase load from config/robot_params.yaml;
+# wheel joint_names load from config/sensor_params.yaml.
+# Load with:
+#   ros2 run amr_localization localization_node --ros-args --params-file <repo>/config/localization.yaml
+localization_node:
+  ros__parameters:
+    config_dir: ""                  # empty = auto-resolve <repo>/config
+    joint_states_topic: "/joint_states"
+    imu_topic: "/imu/data"
+    odom_topic: "/odom"
+    state_estimate_topic: "/state_estimate"
+    odom_frame: "odom"
+    base_frame: "base_link"
+    publish_tf: true
+
+    # Startup stationary gyro-Z bias calibration
+    imu_bias_samples: 100           # ~1.0 s at 100 Hz; set 0 to disable
+
+    # 2D EKF tuning: state = [x, y, theta, v, omega]
+    p0_diag: [0.01, 0.01, 0.01, 0.05, 0.05]
+    q_diag: [0.005, 0.005, 0.002, 0.10, 0.10]   # process noise per second
+    r_odom_v: 0.02                  # wheel linear velocity variance (m/s)^2
+    r_odom_omega: 0.15              # wheel angular velocity variance (rad/s)^2 (higher = trust gyro more)
+    r_imu_omega: 0.005              # IMU gyro-Z variance (rad/s)^2
