@@ -17,7 +17,7 @@ control:
     kp: 1.0
     ki: 0.1
     kd: 0.0
-    v_target: 0.35                # m/s nominal
+    v_target: 0.5                 # m/s nominal
 
   # Lane-change manoeuvre
   lane_change:

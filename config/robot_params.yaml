@@ -3,8 +3,8 @@
 amr:
   # Drivetrain
   drive_type: differential        # differential | bicycle
-  wheelbase: 0.20                 # m, distance between left/right wheel contact points
-  wheel_radius: 0.033             # m
+  wheelbase: 0.2168               # m, distance between left/right wheel contact points (matches URDF)
+  wheel_radius: 0.0443            # m (measured JetBot STL wheel radius)
   track_width: 0.24               # m, outer width (must be <= 0.30 per course rule)
   mass: 1.2                       # kg
 
