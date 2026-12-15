@@ -3,12 +3,19 @@
 <package format="3">
   <name>amr_hardware</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>AMR-LNS hardware sensor drivers (USB camera + ESP32 UART bridge)</description>
   <maintainer email="basantaref32@gmail.com">basant</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>cv_bridge</depend>
+
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-serial</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

@@ -1,20 +1,32 @@
 # amr_hardware
 
-**Owner:** Hardware integration. ROS2 drivers for the physical vehicle.
+**Owner:** Hardware integration. ROS2 sensor and actuator drivers for the physical vehicle (Raspberry Pi 4 + ESP32).
 
 ## Nodes
-| Node | Role |
-|---|---|
-| `wheel_encoder_driver` | reads encoders → `/joint_states` |
-| `motor_driver` | `/cmd_vel` → motor PWM (serial/CAN to MCU) |
-| `camera_driver` | camera → `/camera/image_raw` |
-| `imu_driver` | IMU → `/imu/data` |
-| `range_driver` | LiDAR/ultrasonic → `/scan` or `/range` |
+| Node | Role | Subscribes | Publishes |
+|---|---|---|---|
+| `camera_driver` | USB Logitech C270HD via OpenCV | — | `/camera/image_raw`, `/camera/camera_info` |
+| `esp32_bridge` | Single UART owner for ESP32 frame decode | — | `/hw/esp32/packet` (`std_msgs/String` JSON) |
+| `imu_driver` | IMU from decoded ESP32 packet | `/hw/esp32/packet` | `/imu/data` (`sensor_msgs/Imu`) |
+| `range_driver` | Ultrasonic from decoded ESP32 packet | `/hw/esp32/packet` | `/range` (`sensor_msgs/Range`) |
+| `wheel_encoder_driver` | Encoders from decoded ESP32 packet | `/hw/esp32/packet` | `/joint_states` (`sensor_msgs/JointState`) |
+| `motor_driver` *(TBD)* | `/cmd_vel` → motor PWM (serial to MCU) | `/cmd_vel` | — |
 
-## Interface
-- `/cmd_vel` (`geometry_msgs/Twist`) in, following the clamps in `config/robot_params.yaml`.
-- Wireless only if using external processing (Arduino/ESP32 + laptop) — **no cables**.
+## SSOT Configuration
+- All ports, baud rates, topics, frame IDs, resolution/FPS, covariances, range limits, joint names, and the ESP32 frame schema load from `config/sensor_params.yaml` (and `encoder_ticks_per_rev` from `config/robot_params.yaml`).
+- **No hardcoded hardware parameters** in nodes. Missing keys fail fast at startup.
+- Frame contract mirror: `../../firmware/protocol/esp32_frame_v1.md`.
+
+## Run
+```bash
+# Install pyserial on Pi4 if not present
+sudo apt install python3-serial
+
+# Build & launch all enabled hardware drivers
+cd ros2_ws && colcon build --symlink-install --packages-select amr_hardware && source install/setup.bash
+ros2 launch amr_hardware hardware_drivers.launch.py
+```
 
 ## Related
-- Embedded firmware: `../../firmware/`
+- Embedded firmware & protocol: `../../firmware/`
 - Electronics/schematics: `../../hardware/electronics/`

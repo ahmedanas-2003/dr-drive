@@ -4,7 +4,7 @@
   <name>amr_localization</name>
   <version>0.0.0</version>
   <description>TODO: Package description</description>
-  <maintainer email="basantaref32@gmail.com">basant</maintainer>
+  <maintainer email="amaryasser3210@gmail.com">Ammar Abdel-Aal</maintainer>
   <license>MIT</license>
 
   <depend>rclpy</depend>

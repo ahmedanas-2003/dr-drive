@@ -85,8 +85,7 @@ sensors:
       version: 1
       little_endian: true
       header: [0xAA, 0x55]
-      checksum: crc16_modbus      # none | crc16_modbus | xor8
-      # Binary layout: [header][version:u8][payload_len:u8][payload...][checksum]
+      # Binary layout: [header][version:u8][payload_len:u8][payload...]
       # Payload fields in order (types must match ESP32 firmware struct).
       fields:
         - {name: imu.ax,               type: float32, unit: m_s2}
