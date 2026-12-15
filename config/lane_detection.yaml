@@ -1,0 +1,22 @@
+# lane_detection.yaml — ROS 2 SSOT parameters for amr_perception/lane_detection_node
+# Load with:
+#   ros2 run amr_perception lane_detection_node --ros-args --params-file <repo>/config/lane_detection.yaml
+lane_detection_node:
+  ros__parameters:
+    # Must match track.lane_width in config/lane_geometry.yaml (SSOT)
+    real_lane_width_meters: 0.40
+    black_thresh: 135               # grayscale threshold for black tape (0-255)
+    roi_y_start_frac: 0.412         # top of ROI (fraction of resized frame height)
+    roi_y_end_frac: 1.0             # bottom of ROI
+    roi_x_start_frac: 0.1           # left of ROI (keep symmetric around center)
+    roi_x_end_frac: 0.9             # right of ROI
+    min_vertical_gap_px: 20         # min row gap between bottom/top scan points
+    row_step_px: 15                 # row scan step (pixels)
+    min_line_gap_px: 10             # min horizontal gap to split lane markings
+    min_group_pixels: 5             # min contiguous pixels to accept a marking
+    resize_width: 640
+    resize_height: 480
+    image_topic: "/camera/image_raw"
+    lane_topic: "/perception/lane"
+    debug_image_topic: "/lane_debug_image"
+    publish_debug_image: true

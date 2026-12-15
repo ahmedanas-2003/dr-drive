@@ -17,11 +17,3 @@ obstacles:                        # fixed positions, Task 2
 
 vehicle:
   max_width: 0.30                 # m (course rule)
-
-# Camera lane-detection thresholds (Perception and sensing owns; tuned on real lighting in W5)
-lane_detection:
-  roi_top_frac: 0.45              # crop top fraction
-  hsv_black_v_max: 80             # value channel ceiling for "black tape"
-  hsv_black_s_max: 90             # saturation ceiling for "black tape"
-  min_lane_pixels: 200
-  confidence_min: 0.5
