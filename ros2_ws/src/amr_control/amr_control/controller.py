@@ -20,10 +20,13 @@ class MotionController:
     def step(self, mission, lane, lane_age, pose, pose_age, speed):
         """Return (v, omega).
 
-        lane  : (lateral_offset, heading_error, confidence) or None
+        lane  : (lateral_offset, heading_error, confidence) as published by amr_perception, or None;
+                converted here to the control sign convention with lane_offset_sign / heading_sign
         pose  : (x, y, yaw) from /state_estimate or None; speed: forward speed or None
         """
         p = self.p
+        if lane is not None:
+            lane = (p['lane_offset_sign'] * lane[0], p['lane_heading_sign'] * lane[1], lane[2])
         # A new lane change starts when we move from following into a changing state:
         # remember where it starts; the path shifts one lane width left or right.
         if mission in ms.CHANGING and self.prev_mission in ms.FOLLOWING:

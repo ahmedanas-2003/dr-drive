@@ -38,6 +38,16 @@ control:
   # Mission
   mission:
     finish_margin: 0.30           # m driven past track_length before FINISHED
+    start_delay: 2.0              # s after start-up before leaving IDLE (IMU gyro-bias calibration)
+
+  # How control reads /perception/lane from amr_perception
+  lane_input:
+    confidence_min: 0.5           # ignore lane measurements below this confidence
+    # amr_perception publishes lateral_offset + when the lane centre is RIGHT of the robot,
+    # and heading_error + when the lane points RIGHT of the robot nose: both opposite to the
+    # control convention (+ = robot right of centre, + = lane points left). -1 converts them.
+    lateral_offset_sign: -1.0
+    heading_error_sign: -1.0
 
   # Safety (control owns): stop if the lane message is older than this
   safety:

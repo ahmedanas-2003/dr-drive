@@ -22,9 +22,11 @@ def node(pkg, exe, params=None):
 def generate_launch_description():
     cfg = [{'config_dir': CONFIG_DIR}]
     return LaunchDescription([
-        node('amr_perception', 'lane_detection_node'),
+        node('amr_perception', 'lane_detection_node',
+             [os.path.join(CONFIG_DIR, 'lane_detection.yaml')]),
         node('amr_perception', 'obstacle_detection_node'),
-        node('amr_localization', 'localization_node'),
+        node('amr_localization', 'localization_node',
+             [os.path.join(CONFIG_DIR, 'localization.yaml'), {'config_dir': CONFIG_DIR}]),
         node('amr_control', 'mission_fsm_node', cfg),
         node('amr_control', 'motion_controller_node', cfg),
     ])

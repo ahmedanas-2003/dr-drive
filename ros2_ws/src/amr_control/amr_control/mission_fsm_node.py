@@ -31,6 +31,7 @@ class MissionFsmNode(Node):
         self.lane_time = None
         self.last_good_lane = None
         self.x = None                    # odometry forward position
+        self.started = self.get_clock().now()   # stay IDLE for start_delay (IMU calibration)
 
         # Inputs (HANDBOOK 9.3)
         self.create_subscription(LaneDetection, '/perception/lane', self.on_lane, 10)
@@ -69,7 +70,10 @@ class MissionFsmNode(Node):
         lost_for = 0.0 if lane_ok else self.seconds_since(self.last_good_lane)
 
         old = self.logic.state
-        new = self.logic.step(lane_ok, lane_e_y, lost_for, self.x)
+        if self.seconds_since(self.started) < self.p['start_delay']:
+            new = old                    # keep still while localization calibrates the gyro
+        else:
+            new = self.logic.step(lane_ok, lane_e_y, lost_for, self.x)
         if new != old:
             self.get_logger().info(f'{ms.NAMES[old]} -> {ms.NAMES[new]}')
 

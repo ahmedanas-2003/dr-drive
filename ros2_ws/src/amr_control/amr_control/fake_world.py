@@ -65,10 +65,15 @@ class FakeWorld:
 
     # ------------------------------------------------------------ sensors
     def lane(self):
-        """Camera measurement (lateral_offset, heading_error, confidence), delayed."""
+        """Camera measurement (lateral_offset, heading_error, confidence), delayed.
+
+        Same sign convention as amr_perception/lane_detection_node:
+        lateral_offset + when the lane centre is to the RIGHT of the robot (robot left of centre),
+        heading_error  + when the lane points to the RIGHT of the robot nose.
+        """
         c = min(self.centres, key=lambda cy: abs(cy - self.y))   # lane the robot is in
-        e_y = c - self.y + self.rng.gauss(0, self.lane_noise)    # + when robot is RIGHT
-        e_psi = -self.yaw + self.rng.gauss(0, self.lane_noise)
+        e_y = self.y - c + self.rng.gauss(0, self.lane_noise)    # + when lane centre is RIGHT
+        e_psi = self.yaw + self.rng.gauss(0, self.lane_noise)    # + when lane points RIGHT
         conf = 0.9
         if self.task == 2 and abs(self.y - self.w / 2) < 0.08:   # middle tape under the camera
             conf = 0.2

@@ -43,6 +43,7 @@ def load_control_params(config_dir):
     obs = ctrl['obstacle']
     safe = ctrl['safety']
     lim = ctrl['limits']
+    lane_in = ctrl['lane_input']
     lane_width = lanes['track']['lane_width']
     change_length, trigger = lane_change_geometry(
         spd['v_target'], lane_width, lc['length'], lc['max_yaw_rate'],
@@ -69,12 +70,16 @@ def load_control_params(config_dir):
         'obstacle_confirm': obs['confirm_count'],
         'obstacle_conf_min': obs['confidence_min'],
         'stop_distance': obs['stop_distance'],
+        # lane input from amr_perception (sign conversion to the control convention)
+        'confidence_min': lane_in['confidence_min'],
+        'lane_offset_sign': lane_in['lateral_offset_sign'],
+        'lane_heading_sign': lane_in['heading_error_sign'],
         # safety
-        'confidence_min': lanes['lane_detection']['confidence_min'],
         'lane_timeout': safe['lane_timeout'],
         'pose_timeout': safe['pose_timeout'],
         'lane_lost_fault': safe['lane_lost_fault'],
         # track
         'lane_width': lane_width,
         'finish_distance': lanes['track']['track_length'] + ctrl['mission']['finish_margin'],
+        'start_delay': ctrl['mission']['start_delay'],
     }

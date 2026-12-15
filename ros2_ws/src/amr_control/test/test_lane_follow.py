@@ -40,3 +40,15 @@ def test_loader_reads_team_config():
     for key in P:
         assert key in p
     assert p['v_max'] <= 0.60 and p['lane_width'] == 0.40
+
+
+@pytest.mark.skipif(not os.path.isdir(CONFIG), reason='repo config/ not found')
+def test_perception_signs_are_converted():
+    """amr_perception: lateral_offset > 0 = lane centre RIGHT of robot -> robot must turn right."""
+    from amr_control.controller import MotionController
+    from amr_control import mission_states as ms
+    p = load_control_params(CONFIG)
+    ctl = MotionController(p, 0.05)
+    _, w_offset = ctl.step(ms.LANE_FOLLOW_RIGHT, (+0.05, 0.0, 1.0), 0.05, None, None, None)
+    _, w_heading = ctl.step(ms.LANE_FOLLOW_RIGHT, (0.0, +0.1, 1.0), 0.05, None, None, None)
+    assert w_offset < 0 and w_heading < 0

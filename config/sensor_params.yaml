@@ -1,22 +1,43 @@
 # sensor_params.yaml — sensors (SSOT)
-# Owner: Perception and sensing. PLACEHOLDER VALUES — confirm against datasheets/mounting.
+# Owner: Perception and sensing / Hardware integration. PLACEHOLDER VALUES — confirm against datasheets/mounting.
 sensors:
   camera:
+    enabled: true
+    device: "/dev/video0"         # USB UVC device (Logitech C270HD on Pi4)
+    topic_image: /camera/image_raw
+    topic_info: /camera/camera_info
     resolution: [640, 480]
     fps: 30
+    pixel_format: bgr8            # bgr8 | rgb8
     horizontal_fov_deg: 62.0
     frame_id: camera_link
     mount_height: 0.15            # m above ground
     mount_pitch_deg: -15.0
+    reconnect_interval_s: 2.0
 
   imu:
-    rate_hz: 100
+    enabled: true
+    topic: /imu/data
     frame_id: imu_link
+    rate_hz: 100
+    packet_topic: /hw/esp32/packet
+    # Field names map to keys in the decoded ESP32 frame (see esp32_bridge.frame).
+    fields:
+      ax: imu.ax
+      ay: imu.ay
+      az: imu.az
+      gx: imu.gx
+      gy: imu.gy
+      gz: imu.gz
+    # Covariance row-major 3x3. Use [-1,0,...,0] for unknown orientation (REP-145).
+    orientation_covariance: [-1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    angular_velocity_covariance: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    linear_acceleration_covariance: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     # noise/bias set during EKF tuning (State estimation)
 
   # Choose one: lidar OR ultrasonic. Both may be installed; at least one is required.
   lidar:
-    enabled: true
+    enabled: false
     type: 2d
     range_min: 0.05               # m
     range_max: 4.0                # m
@@ -24,9 +45,56 @@ sensors:
     frame_id: lidar_link
 
   ultrasonic:
-    enabled: false
-    count: 1
-    range_max: 4.0                # m
+    enabled: true
+    topic: /range
+    frame_id: ultrasonic_link
+    packet_topic: /hw/esp32/packet
+    min_range: 0.02               # m
+    max_range: 4.0                # m
+    field_of_view: 0.26           # rad (sensor beam angle, placeholder)
+    range_max: 4.0                # legacy alias (use max_range)
+    fields:
+      distance_m: range.distance_m
 
   wheel_encoders:
+    enabled: true
+    topic: /joint_states
     frame_id: base_link
+    packet_topic: /hw/esp32/packet
+    joint_names: [left_wheel_joint, right_wheel_joint]
+    # ticks_per_rev is SSOT in config/robot_params.yaml (amr.encoder_ticks_per_rev)
+    fields:
+      left_ticks: encoders.left_ticks
+      right_ticks: encoders.right_ticks
+      left_velocity_rad_s: encoders.left_velocity_rad_s   # optional (omit if not sent)
+      right_velocity_rad_s: encoders.right_velocity_rad_s # optional (omit if not sent)
+      dt_ms: encoders.dt_ms                               # optional
+
+  # ESP32 UART bridge (single serial owner). IMU/range/encoders are decoded from this frame.
+  esp32_bridge:
+    enabled: true
+    port: /dev/ttyUSB0            # Pi4 UART/USB-serial device (confirm)
+    baud_rate: 115200
+    timeout_ms: 100
+    reconnect_interval_s: 2.0
+    raw_topic: /hw/esp32/packet   # internal decoded-packet topic (JSON), consumed by sensor drivers
+    # Frame structure is a shared contract: keep in sync with firmware/protocol/.
+    # Change this schema when the ESP32 payload changes; drivers decode by this definition.
+    frame:
+      format: binary              # binary | ascii_csv
+      version: 1
+      little_endian: true
+      header: [0xAA, 0x55]
+      # Binary layout: [header][version:u8][payload_len:u8][payload...]
+      # Payload fields in order (types must match ESP32 firmware struct).
+      fields:
+        - {name: imu.ax,               type: float32, unit: m_s2}
+        - {name: imu.ay,               type: float32, unit: m_s2}
+        - {name: imu.az,               type: float32, unit: m_s2}
+        - {name: imu.gx,               type: float32, unit: rad_s}
+        - {name: imu.gy,               type: float32, unit: rad_s}
+        - {name: imu.gz,               type: float32, unit: rad_s}
+        - {name: range.distance_m,     type: float32, unit: m}
+        - {name: encoders.left_ticks,  type: int32,   unit: ticks}
+        - {name: encoders.right_ticks, type: int32,   unit: ticks}
+        - {name: encoders.dt_ms,       type: uint16,  unit: ms}

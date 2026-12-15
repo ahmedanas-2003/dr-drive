@@ -70,7 +70,6 @@ class FakeWorldNode(Node):
         self.stamp(msg, 'base_link')
         msg.lateral_offset = float(e_y)
         msg.heading_error = float(e_psi)
-        msg.curvature = 0.0
         msg.confidence = float(conf)
         self.lane_pub.publish(msg)
 
