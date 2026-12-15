@@ -1,4 +1,5 @@
-"""Offline Task-1 simulation: does the controller bring the robot back to the lane centre?
+"""
+Offline Task-1 simulation: check the controller brings the robot back to the centre.
 
 No ROS, no Gazebo. A differential-drive robot (unicycle model) on a straight 10 m lane,
 driven by control_law.lane_follow_command with the gains from config/.

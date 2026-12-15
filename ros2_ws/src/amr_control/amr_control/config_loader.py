@@ -1,4 +1,5 @@
-"""Read the team's config/ YAML files (the SSOT) into one flat dict for control.
+"""
+Read the team's config/ YAML files (the SSOT) into one flat dict for control.
 
 The files keep the leader's own layout (config/README.md allows "an explicit loader"),
 so we read them with PyYAML instead of converting them to ROS parameter files.
@@ -18,7 +19,8 @@ def _read(config_dir, name):
 
 def lane_change_geometry(v, shift, length_min, max_yaw_rate, trigger_min,
                          confirm_count, reading_period, clearance):
-    """Lane-change length and trigger distance needed at speed v.
+    """
+    Lane-change length and trigger distance needed at speed v.
 
     length : long enough that the peak turn rate v * shift * 5.77 / L^2 stays
              below 80% of max_yaw_rate (so the robot can follow the planned path).

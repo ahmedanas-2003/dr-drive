@@ -1,4 +1,5 @@
-"""Mission state machine node: runs MissionLogic at 10 Hz and publishes /mission/state.
+"""
+Mission state machine node: runs MissionLogic at 10 Hz and publishes /mission/state.
 
 All decisions are in mission_logic.py (pure Python, unit-tested). This node only
 collects the inputs from ROS topics and publishes the result.

@@ -1,4 +1,5 @@
-"""MotionController: the decision the motion_controller_node makes every 50 ms, without ROS.
+"""
+MotionController: the decision the motion_controller_node makes every 50 ms, without ROS.
 
 Kept separate from the node so the same code runs in the unit tests, the offline
 simulation (task_sim.py) and on the robot.
@@ -18,9 +19,10 @@ class MotionController:
         self.plan = None                 # (x0, y0, shift) of the current lane change
 
     def step(self, mission, lane, lane_age, pose, pose_age, speed):
-        """Return (v, omega).
+        """
+        Return (v, omega).
 
-        lane  : (lateral_offset, heading_error, confidence) as published by amr_perception, or None;
+        lane  : (lateral_offset, heading_error, confidence) from amr_perception, or None;
                 converted here to the control sign convention with lane_offset_sign / heading_sign
         pose  : (x, y, yaw) from /state_estimate or None; speed: forward speed or None
         """

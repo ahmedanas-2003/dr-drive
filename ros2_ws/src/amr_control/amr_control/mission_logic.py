@@ -1,4 +1,5 @@
-"""Task 1 / Task 2 mission state machine: pure logic, no ROS (mission_fsm_node calls it).
+"""
+Task 1 / Task 2 mission state machine: pure logic, no ROS (mission_fsm_node calls it).
 
 Sequence (HANDBOOK 10.2):
   IDLE -> LANE_FOLLOW_RIGHT                when a confident lane is seen
@@ -32,7 +33,7 @@ class MissionLogic:
 
     # ---- obstacle readings (called for every /perception/obstacles message)
     def on_obstacles(self, readings):
-        """readings: list of (range_m, confidence). Updates the debounce counters."""
+        """Update the debounce counters; readings: list of (range_m, confidence)."""
         good = [r for r, c in readings if c >= self.p['obstacle_conf_min'] and r > 0.0]
         nearest = min(good) if good else None
         near = nearest is not None and nearest <= self.p['trigger_distance']
@@ -46,7 +47,8 @@ class MissionLogic:
 
     # ---- one FSM step (called at a fixed rate)
     def step(self, lane_ok, lane_e_y, lane_lost_for, x):
-        """Advance the state machine once.
+        """
+        Advance the state machine once.
 
         lane_ok       : a fresh, confident lane measurement exists
         lane_e_y      : its lateral_offset (m) or None

@@ -1,4 +1,5 @@
-"""Control law for lane keeping, lane changes and speed: pure functions, no ROS.
+"""
+Control law for lane keeping, lane changes and speed: pure functions, no ROS.
 
 Sign conventions (HANDBOOK 10.1 + our choice for heading_error):
   e_y   = lateral_offset, metres, + when the robot is RIGHT of the lane centre
@@ -12,7 +13,8 @@ import math
 
 
 def stanley_omega(e_y, e_psi, v, k_heading, k_cross_track, k_soft):
-    """Turn rate (rad/s) from the Stanley law, for a straight lane.
+    """
+    Turn rate (rad/s) from the Stanley law, for a straight lane.
 
     e_psi term : turn until parallel to the lane.
     atan term  : turn toward the centre; bounded to +/-90 deg, and gentler
@@ -33,7 +35,8 @@ def limit_cmd(v, omega, v_max, omega_max):
 
 
 def lane_follow_command(e_y, e_psi, confidence, lane_age, p, v=None):
-    """One control step for lane following (camera). Returns (v, omega).
+    """
+    One control step for lane following (camera). Returns (v, omega).
 
     p is the flat parameter dict from config_loader.load_control_params().
     v is the speed command from the speed PI; None means use v_target.
@@ -49,7 +52,8 @@ def lane_follow_command(e_y, e_psi, confidence, lane_age, p, v=None):
 # ---------------------------------------------------------------- lane change (C6)
 
 def quintic_shift(xi):
-    """Smooth 0 -> 1 blend with its 1st and 2nd derivatives, for xi in [0, 1].
+    """
+    Smooth 0 -> 1 blend with its 1st and 2nd derivatives, for xi in [0, 1].
 
     s(xi) = 10 xi^3 - 15 xi^4 + 6 xi^5 starts and ends with zero slope and zero
     curvature, so the robot starts and ends the lane change without a sudden turn.
@@ -62,7 +66,8 @@ def quintic_shift(xi):
 
 
 def lane_change_reference(x, x0, y0, shift, length):
-    """Planned sideways path in the odometry frame.
+    """
+    Planned sideways path in the odometry frame.
 
     Starts at (x0, y0) and moves `shift` metres sideways (+ = left) over `length`
     metres of forward travel. Returns (y_ref, heading_ref, curvature_ref) at position x.
@@ -77,7 +82,8 @@ def lane_change_reference(x, x0, y0, shift, length):
 
 
 def lane_change_command(pose, plan, pose_age, p, v=None):
-    """One control step during a lane change, steering along the planned path.
+    """
+    One control step during a lane change, steering along the planned path.
 
     pose = (x, y, yaw) from /state_estimate, plan = (x0, y0, shift).
     The same Stanley law is used, but the errors come from odometry and the path,
@@ -90,8 +96,8 @@ def lane_change_command(pose, plan, pose_age, p, v=None):
         return 0.0, 0.0
     x, y, yaw = pose
     x0, y0, shift = plan
-    y_ref, heading_ref, curvature_ref = lane_change_reference(x, x0, y0, shift,
-                                                               p['change_length'])
+    y_ref, heading_ref, curvature_ref = lane_change_reference(
+        x, x0, y0, shift, p['change_length'])
     e_y = y_ref - y                                  # + when the robot is RIGHT of the path
     e_psi = math.atan2(math.sin(heading_ref - yaw), math.cos(heading_ref - yaw))
     v = p['v_target'] if v is None else v
@@ -104,7 +110,8 @@ def lane_change_command(pose, plan, pose_age, p, v=None):
 # ---------------------------------------------------------------- speed PI (C5)
 
 class SpeedPI:
-    """Speed controller: v_cmd = v_ref + kp*e + ki*integral(e), e = v_ref - v_measured.
+    """
+    Speed controller: v_cmd = v_ref + kp*e + ki*integral(e), e = v_ref - v_measured.
 
     - No measurement yet (v_meas None): pass v_ref through unchanged.
     - Anti-windup: the integral only grows while the output is not saturated,

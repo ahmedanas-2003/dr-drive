@@ -1,4 +1,5 @@
-"""Offline Task 1 / Task 2 run: the real MissionLogic + MotionController drive a FakeWorld.
+"""
+Offline Task 1 / Task 2 run: the real MissionLogic + MotionController drive a FakeWorld.
 
 No ROS, no Gazebo. Same rates as the nodes: controller 20 Hz, FSM 10 Hz,
 camera 15 Hz with delay, ultrasonic 10 Hz.

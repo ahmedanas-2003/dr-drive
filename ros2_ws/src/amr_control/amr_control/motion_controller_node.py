@@ -1,4 +1,5 @@
-"""Motion controller: Stanley + speed PI -> /cmd_vel.
+"""
+Motion controller: Stanley + speed PI -> /cmd_vel.
 
 FOLLOWING states : Stanley on the camera lane measurement (Task 1 and Task 2).
 CHANGING states  : Stanley along a planned 0.40 m sideways path, using odometry.

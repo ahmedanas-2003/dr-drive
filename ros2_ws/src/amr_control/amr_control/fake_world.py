@@ -1,4 +1,5 @@
-"""A simple stand-in for the robot and the track, for testing without Gazebo.
+"""
+A simple stand-in for the robot and the track, for testing without Gazebo.
 
 Frame: x forward along the track from the start line, y to the LEFT.
 Task 1: one lane, centre y = 0, tapes at y = -0.20 and +0.20.
@@ -49,7 +50,8 @@ class FakeWorld:
 
     # ------------------------------------------------------------ motion
     def move(self, v_cmd, w, dt):
-        """Unicycle kinematics (the differential-drive model) with a motor lag.
+        """
+        Unicycle kinematics (the differential-drive model) with a motor lag.
 
         The real speed follows the commanded speed with time constant MOTOR_TAU,
         like real motors; odometry then reports the real speed, not the command.
@@ -65,7 +67,8 @@ class FakeWorld:
 
     # ------------------------------------------------------------ sensors
     def lane(self):
-        """Camera measurement (lateral_offset, heading_error, confidence), delayed.
+        """
+        Camera measurement (lateral_offset, heading_error, confidence), delayed.
 
         Same sign convention as amr_perception/lane_detection_node:
         lateral_offset + when the lane centre is to the RIGHT of the robot (robot left of centre),
