@@ -1,0 +1,16 @@
+# obstacle_detection.yaml — ROS 2 SSOT parameters for amr_perception/obstacle_detection_node
+# Load with:
+#   ros2 run amr_perception obstacle_detection_node --ros-args --params-file <repo>/config/obstacle_detection.yaml
+obstacle_detection_node:
+  ros__parameters:
+    range_topic: "/range"
+    obstacles_topic: "/perception/obstacles"
+    state_estimate_topic: "/state_estimate"
+
+    min_valid_range_m: 0.05       # ignore ultrasonic readings closer than 5 cm (ringing/noise)
+    detect_distance_m: 2.50       # report obstacle when filtered range <= 2.50 m
+                                  # (must exceed control's computed trigger, 1.84 m at 0.55 m/s)
+    filter_window: 5              # median filter window size (samples)
+    confirm_hits: 3               # consecutive in-range readings to confirm obstacle
+    clear_misses: 3               # consecutive clear readings to clear obstacle
+    lane_divider_y_m: 0.20        # matches track.lane_width / 2 (right lane y<=0.20, left y>0.20)

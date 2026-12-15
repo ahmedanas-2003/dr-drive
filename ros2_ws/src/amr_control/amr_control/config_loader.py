@@ -12,13 +12,35 @@ import yaml
 QUINTIC_PEAK_BEND = 10 * math.sqrt(3) / 3   # max of s''(xi) for the quintic lane change (5.77)
 
 
+def resolve_config_dir(config_dir=''):
+    """
+    Return the config/ folder: the given one, or the repo's config/ found above this file.
+
+    With colcon --symlink-install this file is a link into the source tree, so walking
+    up from its real path reaches <repo>/config (same rule as core.launch.py).
+    """
+    if config_dir:
+        return os.path.abspath(config_dir)
+    here = os.path.dirname(os.path.realpath(__file__))
+    for _ in range(8):
+        candidate = os.path.join(here, 'config')
+        if os.path.isfile(os.path.join(candidate, 'control_gains.yaml')):
+            return candidate
+        parent = os.path.dirname(here)
+        if parent == here:
+            break
+        here = parent
+    raise RuntimeError('config/ not found: start with the launch file, or add '
+                       '--ros-args -p config_dir:=$HOME/dr-drive/config')
+
+
 def _read(config_dir, name):
     with open(os.path.join(config_dir, name)) as f:
         return yaml.safe_load(f)
 
 
 def lane_change_geometry(v, shift, length_min, max_yaw_rate, trigger_min,
-                         confirm_count, reading_period, clearance):
+                         confirm_count, reading_period, clearance, detection_delay=0.0):
     """
     Lane-change length and trigger distance needed at speed v.
 
@@ -29,7 +51,8 @@ def lane_change_geometry(v, shift, length_min, max_yaw_rate, trigger_min,
     """
     length = max(length_min, math.sqrt(v * abs(shift) * QUINTIC_PEAK_BEND /
                                        (0.8 * max_yaw_rate)))
-    trigger = max(trigger_min, length + v * confirm_count * reading_period + clearance)
+    reaction = confirm_count * reading_period + detection_delay   # s from 'box in range' to 'go'
+    trigger = max(trigger_min, length + v * reaction + clearance)
     return length, trigger
 
 
@@ -49,7 +72,8 @@ def load_control_params(config_dir):
     lane_width = lanes['track']['lane_width']
     change_length, trigger = lane_change_geometry(
         spd['v_target'], lane_width, lc['length'], lc['max_yaw_rate'],
-        lc['trigger_distance'], obs['confirm_count'], obs['reading_period'], lc['clearance'])
+        lc['trigger_distance'], obs['confirm_count'], obs['reading_period'], lc['clearance'],
+        obs.get('detection_delay', 0.0))
     return {
         # lateral (Stanley)
         'k_heading': lat['k_heading'],

@@ -30,8 +30,10 @@ control:
 
   # Obstacle handling (ultrasonic, via /perception/obstacles)
   obstacle:
-    confirm_count: 3              # readings in a row needed to accept an obstacle (debounce)
-    reading_period: 0.1           # s between ultrasonic readings (HC-SR04 at 10 Hz)
+    confirm_count: 2              # obstacle messages in a row needed to accept an obstacle
+                                  # (amr_perception already median-filters and debounces /range)
+    reading_period: 0.1           # s between obstacle messages (/range at 10 Hz)
+    detection_delay: 0.3          # s lag added by perception's median filter (window 5 at 10 Hz)
     confidence_min: 0.5           # ignore obstacle readings below this confidence
     stop_distance: 0.30           # m, closer than this -> OBSTACLE_STOP (safety)
 

@@ -6,27 +6,55 @@ hardware.launch.py will include this file.
 
 import os
 
-from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# config/ (SSOT) is installed into amr_bringup's share folder by setup.py
-CONFIG_DIR = os.path.join(get_package_share_directory('amr_bringup'), 'config')
+
+def _default_config_dir() -> str:
+    current = os.path.dirname(os.path.realpath(__file__))
+    for _ in range(8):
+        candidate = os.path.join(current, 'config')
+        if os.path.isfile(os.path.join(candidate, 'lane_detection.yaml')):
+            return candidate
+        parent = os.path.dirname(current)
+        if parent == current:
+            break
+        current = parent
+    return ''
 
 
-def node(pkg, exe, params=None):
-    return Node(package=pkg, executable=exe, name=exe, output='screen',
-                parameters=params or [])
+def _node(pkg: str, exe: str, params_file: str = '') -> Node:
+    kwargs = {'package': pkg, 'executable': exe, 'name': exe, 'output': 'screen'}
+    if params_file:
+        kwargs['parameters'] = [params_file]
+    return Node(**kwargs)
+
+
+def _control_node(exe: str, config_dir: str) -> Node:
+    # amr_control reads config/*.yaml itself (config_loader.py), so it only needs the folder
+    return Node(package='amr_control', executable=exe, name=exe, output='screen',
+                parameters=[{'config_dir': config_dir}])
+
+
+def _launch_setup(context, *_args, **_kwargs):
+    config_dir = LaunchConfiguration('config_dir').perform(context)
+    return [
+        _node('amr_perception', 'lane_detection_node', os.path.join(config_dir, 'lane_detection.yaml')),
+        _node('amr_perception', 'obstacle_detection_node', os.path.join(config_dir, 'obstacle_detection.yaml')),
+        _node('amr_localization', 'localization_node', os.path.join(config_dir, 'localization.yaml')),
+        _control_node('mission_fsm_node', config_dir),
+        _control_node('motion_controller_node', config_dir),
+    ]
 
 
 def generate_launch_description():
-    cfg = [{'config_dir': CONFIG_DIR}]
     return LaunchDescription([
-        node('amr_perception', 'lane_detection_node',
-             [os.path.join(CONFIG_DIR, 'lane_detection.yaml')]),
-        node('amr_perception', 'obstacle_detection_node'),
-        node('amr_localization', 'localization_node',
-             [os.path.join(CONFIG_DIR, 'localization.yaml'), {'config_dir': CONFIG_DIR}]),
-        node('amr_control', 'mission_fsm_node', cfg),
-        node('amr_control', 'motion_controller_node', cfg),
+        DeclareLaunchArgument(
+            'config_dir',
+            default_value=_default_config_dir(),
+            description='Path to repository SSOT config/ directory',
+        ),
+        OpaqueFunction(function=_launch_setup),
     ])

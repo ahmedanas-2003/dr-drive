@@ -10,7 +10,7 @@ from rclpy.node import Node
 from nav_msgs.msg import Odometry
 from amr_interfaces.msg import LaneDetection, ObstacleArray, MissionState
 
-from amr_control.config_loader import load_control_params
+from amr_control.config_loader import load_control_params, resolve_config_dir
 from amr_control.mission_logic import MissionLogic
 from amr_control import mission_states as ms
 
@@ -21,10 +21,8 @@ class MissionFsmNode(Node):
     def __init__(self):
         super().__init__('mission_fsm_node')
 
-        config_dir = self.declare_parameter('config_dir', '').value
-        if not config_dir:
-            raise RuntimeError('parameter config_dir is empty: start with the launch file, or '
-                               'add  --ros-args -p config_dir:=$HOME/dr-drive/config')
+        # The launch file passes config_dir; with `ros2 run` it is found automatically.
+        config_dir = resolve_config_dir(self.declare_parameter('config_dir', '').value)
         self.p = load_control_params(config_dir)
         self.logic = MissionLogic(self.p)
 

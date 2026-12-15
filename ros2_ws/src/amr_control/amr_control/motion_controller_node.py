@@ -14,7 +14,7 @@ from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from amr_interfaces.msg import LaneDetection, ObstacleArray, MissionState
 
-from amr_control.config_loader import load_control_params
+from amr_control.config_loader import load_control_params, resolve_config_dir
 from amr_control.controller import MotionController
 from amr_control import mission_states as ms
 
@@ -33,10 +33,8 @@ class MotionControllerNode(Node):
         super().__init__('motion_controller_node')
 
         # All numbers come from config/ (SSOT); the launch file passes its folder.
-        config_dir = self.declare_parameter('config_dir', '').value
-        if not config_dir:
-            raise RuntimeError('parameter config_dir is empty: start with the launch file, or '
-                               'add  --ros-args -p config_dir:=$HOME/dr-drive/config')
+        # The launch file passes config_dir; with `ros2 run` it is found automatically.
+        config_dir = resolve_config_dir(self.declare_parameter('config_dir', '').value)
         self.p = load_control_params(config_dir)
         self.get_logger().info(f'control params: {self.p}')
 
