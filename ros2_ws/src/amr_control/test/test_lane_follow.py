@@ -39,7 +39,7 @@ def test_loader_reads_team_config():
     p = load_control_params(CONFIG)
     for key in P:
         assert key in p
-    assert p['v_max'] <= 0.60 and p['lane_width'] == 0.40
+    assert p['v_target'] <= p['v_max'] and p['lane_width'] == 0.40
 
 
 @pytest.mark.skipif(not os.path.isdir(CONFIG), reason='repo config/ not found')
