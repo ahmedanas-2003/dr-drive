@@ -3,12 +3,14 @@
 from collections import deque
 import math
 import statistics
+import struct
 from typing import Optional
 
 import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.serialization import deserialize_message
 from sensor_msgs.msg import Range
 
 from amr_interfaces.msg import Obstacle, ObstacleArray
@@ -103,7 +105,8 @@ class ObstacleDetectionNode(Node):
         self._robot_x: Optional[float] = None
         self._robot_y: Optional[float] = None
 
-        self.create_subscription(Range, range_topic, self.on_range, 10)
+        # raw=True: convert in our own callback, so a +Inf range cannot break the executor
+        self.create_subscription(Range, range_topic, self._on_range_raw, 10, raw=True)
         self.create_subscription(Odometry, state_topic, self.on_state, 10)
         self.obs_pub = self.create_publisher(ObstacleArray, obstacles_topic, 10)
 
@@ -150,6 +153,30 @@ class ObstacleDetectionNode(Node):
             out.obstacles.append(obs)
 
         self.obs_pub.publish(out)
+
+    def _on_range_raw(self, data: bytes) -> None:
+        """Convert a raw /range message; fall back to reading the range from the bytes."""
+        try:
+            rng = deserialize_message(data, Range)
+        except Exception:  # noqa: B902  (+Inf cannot be converted on Humble)
+            rng = Range()
+            rng.header.stamp = self.get_clock().now().to_msg()
+            rng.header.frame_id = 'ultrasonic_link'
+            value = range_from_cdr(data)
+            # +Inf / -Inf / unreadable -> outside [min, max] -> the filter counts a miss
+            rng.min_range, rng.max_range = 0.0, 0.0
+            # Gazebo uses FLT_MAX for no echo: anything outside 0..100 m is no echo
+            if value is not None and math.isfinite(value) and 0.0 <= value <= 100.0:
+                rng.min_range, rng.max_range, rng.range = 0.02, 4.0, float(value)
+        self.on_range(rng)
+
+
+def range_from_cdr(data: bytes) -> Optional[float]:
+    """Return the 'range' field of a CDR-serialised sensor_msgs/Range (its last float32)."""
+    if len(data) < 8:
+        return None
+    little = data[1] == 1          # CDR encapsulation: 0x0001 little-endian, 0x0000 big
+    return struct.unpack('<f' if little else '>f', data[-4:])[0]
 
 
 def main(args=None):

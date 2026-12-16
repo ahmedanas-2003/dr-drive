@@ -16,6 +16,8 @@ lane_detection_node:
     min_group_pixels: 5             # min contiguous pixels to accept a marking
     resize_width: 640
     resize_height: 480
+    camera_hfov_rad: 1.3963         # horizontal FOV (rad): Gazebo camera 80 deg; set for the real C270
+    max_line_width_ratio: 0.35      # dark group wider than 0.35 x gap to its neighbour = box, not tape
     image_topic: "/camera/image_raw"
     lane_topic: "/perception/lane"
     debug_image_topic: "/lane_debug_image"
