@@ -43,11 +43,42 @@
 
 ## ASCII CSV Mode (`format: ascii_csv`)
 
-For quick bench debugging, set `format: ascii_csv` in `config/sensor_params.yaml`. Each line is newline-terminated (`\n`) with comma-separated values in the exact order of `fields`:
+For quick bench debugging, set `format: ascii_csv` in `config/sensor_params.yaml` (and `FRAME_FORMAT_ASCII_CSV 1` in `firmware/include/config.h`). Each line is newline-terminated (`\n`) with comma-separated values in the exact order of `fields`:
 
 ```text
 0.01,-0.02,9.81,0.0,0.0,0.05,1.25,1024,1020,20
 ```
+
+---
+
+## Pi 4 → ESP32 Motor Command Frame (v1, Simple / No CRC)
+
+Sent over the same `115200` baud (8N1, little-endian) UART bridge to drive the dual H-bridge motors. Uses a distinct 2-byte sync header (`0xBB`, `0x66`) to avoid confusion with telemetry frames (`0xAA`, `0x55`).
+
+```
++--------+--------+---------+-------------+--------------------+
+| 0xBB   | 0x66   | version | payload_len | payload (9 bytes)  |
+| (u8)   | (u8)   | (u8)    | (u8)        | packed fields      |
++--------+--------+---------+-------------+--------------------+
+|<--- header --->|
+```
+
+- **`header`**: 2 bytes (`0xBB`, `0x66`).
+- **`version`**: `uint8`, currently `1`.
+- **`payload_len`**: `uint8`, exact byte length of `payload` (`9` bytes).
+
+### v1 Command Payload Fields (`9` bytes total)
+
+| Offset | Field Name | Type | Size (B) | Range / Meaning |
+|---:|---|---|---:|---|
+| 0 | `left_duty` | `float32` | 4 | `[-1.0, 1.0]` normalized duty (`+` forward, `-` reverse) |
+| 4 | `right_duty` | `float32` | 4 | `[-1.0, 1.0]` normalized duty (`+` forward, `-` reverse) |
+| 8 | `flags` | `uint8` | 1 | Bitmask: bit 0 (`0x01`) = E-STOP (immediate brake), bit 1 (`0x02`) = active brake on zero duty (`0` = coast) |
+
+- **Watchdog:** If no valid command frame is received within `500 ms` (`CMD_TIMEOUT_MS` in `firmware/include/config.h`), the ESP32 automatically stops both motors.
+- **ASCII bench debug mode:** When `FRAME_FORMAT_ASCII_CSV` is `1`, send `CMD,<left_duty>,<right_duty>,<flags>\n` (e.g. `CMD,0.50,0.50,0\n` or `CMD,0.0,0.0,1\n`).
+
+---
 
 ## Updating the Frame Later
 To reorder, add, or change field types:
