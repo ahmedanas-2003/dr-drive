@@ -32,14 +32,20 @@ def _node(pkg: str, exe: str, params_file: str = '') -> Node:
     return Node(**kwargs)
 
 
+def _control_node(exe: str, config_dir: str) -> Node:
+    # amr_control reads config/*.yaml itself (config_loader.py), so it only needs the folder
+    return Node(package='amr_control', executable=exe, name=exe, output='screen',
+                parameters=[{'config_dir': config_dir}])
+
+
 def _launch_setup(context, *_args, **_kwargs):
     config_dir = LaunchConfiguration('config_dir').perform(context)
     return [
         _node('amr_perception', 'lane_detection_node', os.path.join(config_dir, 'lane_detection.yaml')),
         _node('amr_perception', 'obstacle_detection_node', os.path.join(config_dir, 'obstacle_detection.yaml')),
         _node('amr_localization', 'localization_node', os.path.join(config_dir, 'localization.yaml')),
-        _node('amr_control', 'mission_fsm_node'),
-        _node('amr_control', 'motion_controller_node'),
+        _control_node('mission_fsm_node', config_dir),
+        _control_node('motion_controller_node', config_dir),
     ]
 
 

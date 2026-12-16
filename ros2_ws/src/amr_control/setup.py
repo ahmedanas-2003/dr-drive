@@ -26,6 +26,8 @@ setup(
         'console_scripts': [
             'motion_controller_node = amr_control.motion_controller_node:main',
             'mission_fsm_node = amr_control.mission_fsm_node:main',
+            'fake_world_node = amr_control.fake_world_node:main',
+            'run_checker = amr_control.run_checker:main',
         ],
     },
 )

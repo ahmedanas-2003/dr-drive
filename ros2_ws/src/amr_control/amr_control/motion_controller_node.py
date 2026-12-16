@@ -1,158 +1,96 @@
-"""Motion controller node: Stanley lane following + smooth lane change from SSOT config/."""
+"""
+Motion controller: Stanley + speed PI -> /cmd_vel.
+
+FOLLOWING states : Stanley on the camera lane measurement (Task 1 and Task 2).
+CHANGING states  : Stanley along a planned 0.40 m sideways path, using odometry.
+Anything else    : stopped.
+"""
 
 import math
-import os
-from typing import Optional
 
 import rclpy
+from rclpy.node import Node
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
-from rclpy.node import Node
-import yaml
+from amr_interfaces.msg import LaneDetection, ObstacleArray, MissionState
 
-from amr_interfaces.msg import LaneDetection, MissionState, ObstacleArray
+from amr_control.config_loader import load_control_params, resolve_config_dir
+from amr_control.controller import MotionController
+from amr_control import mission_states as ms
 
-IDLE = 0
-LANE_FOLLOW_RIGHT = 1
-LANE_FOLLOW_LEFT = 2
-LANE_CHANGE_LEFT = 3
-LANE_CHANGE_RIGHT = 4
-OBSTACLE_STOP = 5
-FINISHED = 6
-FAULT = 7
+DT = 0.05   # control period (s), 20 Hz
 
 
-def _clamp(val: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, val))
-
-
-def _wrap_angle(angle: float) -> float:
-    return math.atan2(math.sin(angle), math.cos(angle))
-
-
-def _quat_to_yaw(q) -> float:
-    siny_cosp = 2.0 * (q.w * q.z + q.x * q.y)
-    cosy_cosp = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
-    return math.atan2(siny_cosp, cosy_cosp)
-
-
-def _resolve_config_dir(explicit_dir: str = '') -> str:
-    if explicit_dir:
-        return os.path.abspath(explicit_dir)
-    current = os.path.dirname(os.path.realpath(__file__))
-    for _ in range(8):
-        candidate = os.path.join(current, 'config')
-        if os.path.isfile(os.path.join(candidate, 'control_gains.yaml')):
-            return candidate
-        parent = os.path.dirname(current)
-        if parent == current:
-            break
-        current = parent
-    raise FileNotFoundError('Could not locate SSOT config/ folder containing control_gains.yaml')
+def yaw_from_quaternion(q):
+    """Heading (rad) from a ROS quaternion, rotation about the vertical axis only."""
+    return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
 class MotionControllerNode(Node):
-    """Reads perception, state estimate, and mission state; publishes clamped /cmd_vel."""
+    """Reads perception, state estimate and mission state, publishes /cmd_vel."""
 
     def __init__(self):
         super().__init__('motion_controller_node')
 
-        self.declare_parameter('config_dir', '')
-        cfg_dir = _resolve_config_dir(str(self.get_parameter('config_dir').value))
+        # All numbers come from config/ (SSOT); the launch file passes its folder.
+        # The launch file passes config_dir; with `ros2 run` it is found automatically.
+        config_dir = resolve_config_dir(self.declare_parameter('config_dir', '').value)
+        self.p = load_control_params(config_dir)
+        self.get_logger().info(f'control params: {self.p}')
 
-        with open(os.path.join(cfg_dir, 'control_gains.yaml'), 'r', encoding='utf-8') as f:
-            ctrl = yaml.safe_load(f)['control']
-        with open(os.path.join(cfg_dir, 'robot_params.yaml'), 'r', encoding='utf-8') as f:
-            amr = yaml.safe_load(f)['amr']
-        with open(os.path.join(cfg_dir, 'lane_geometry.yaml'), 'r', encoding='utf-8') as f:
-            track = yaml.safe_load(f)['track']
+        self.controller = MotionController(self.p, DT)
 
-        self.k_cross_track = float(ctrl['lateral']['k_cross_track'])
-        self.k_heading = float(ctrl['lateral']['k_heading'])
-        self.k_soft = float(ctrl['lateral']['k_soft'])
-        self.v_target = float(ctrl['speed_pid']['v_target'])
-        self.max_yaw_rate = float(ctrl['lane_change']['max_yaw_rate'])
+        self.lane = None
+        self.lane_time = None            # when the last lane message arrived
+        self.obstacles = None
+        self.pose = None                 # (x, y, yaw) from /state_estimate
+        self.speed = None                # measured forward speed (m/s)
+        self.pose_time = None
+        self.mission = ms.IDLE
 
-        self.v_max = min(float(ctrl['limits']['max_linear']), float(amr['v_max']))
-        self.omega_max = min(float(ctrl['limits']['max_angular']), float(amr['omega_max']))
-        self.lane_width = float(track['lane_width'])
-
-        self.lane: Optional[LaneDetection] = None
-        self.lane_rx_time_s: float = 0.0
-        self.obstacles: Optional[ObstacleArray] = None
-        self.robot_y: float = 0.0
-        self.robot_yaw: float = 0.0
-        self.has_state: bool = False
-        self.mission_state: int = IDLE
-
+        # Inputs (HANDBOOK 9.3)
         self.create_subscription(LaneDetection, '/perception/lane', self.on_lane, 10)
-        self.create_subscription(ObstacleArray, '/perception/obstacles', self.on_obstacles, 10)
+        self.create_subscription(ObstacleArray, '/perception/obstacles',
+                                 self.on_obstacles, 10)
         self.create_subscription(Odometry, '/state_estimate', self.on_state, 10)
         self.create_subscription(MissionState, '/mission/state', self.on_mission, 10)
 
+        # Output
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
-        self.create_timer(0.05, self.control_loop)  # 20 Hz
 
-        self.get_logger().info(
-            f'motion_controller_node started (v_target={self.v_target}m/s, '
-            f'v_max={self.v_max}m/s, omega_max={self.omega_max}rad/s)'
-        )
+        self.create_timer(DT, self.control_loop)
+        self.get_logger().info('motion_controller_node started (Stanley + speed PI)')
 
-    def on_lane(self, msg: LaneDetection) -> None:
+    def on_lane(self, msg):
         self.lane = msg
-        self.lane_rx_time_s = self.get_clock().now().nanoseconds * 1e-9
+        self.lane_time = self.get_clock().now()
 
-    def on_obstacles(self, msg: ObstacleArray) -> None:
+    def on_obstacles(self, msg):
         self.obstacles = msg
 
-    def on_state(self, msg: Odometry) -> None:
-        self.robot_y = float(msg.pose.pose.position.y)
-        self.robot_yaw = _quat_to_yaw(msg.pose.pose.orientation)
-        self.has_state = True
+    def on_state(self, msg):
+        pos = msg.pose.pose.position
+        self.pose = (pos.x, pos.y, yaw_from_quaternion(msg.pose.pose.orientation))
+        self.speed = msg.twist.twist.linear.x
+        self.pose_time = self.get_clock().now()
 
-    def on_mission(self, msg: MissionState) -> None:
-        self.mission_state = int(msg.state)
+    def on_mission(self, msg):
+        self.mission = msg.state
 
-    def _lane_change_omega(self, target_y: float) -> float:
-        y_err = target_y - self.robot_y
-        # Desired heading pointing smoothly toward the target lane center.
-        desired_yaw = _clamp(math.atan2(y_err, 0.55), -0.45, 0.45)
-        yaw_err = _wrap_angle(desired_yaw - self.robot_yaw)
-        return _clamp(2.2 * yaw_err, -self.max_yaw_rate, self.max_yaw_rate)
+    def age(self, stamp):
+        if stamp is None:
+            return None
+        return (self.get_clock().now() - stamp).nanoseconds * 1e-9
 
-    def control_loop(self) -> None:
+    def control_loop(self):
+        lane = None
+        if self.lane is not None:
+            lane = (self.lane.lateral_offset, self.lane.heading_error, self.lane.confidence)
+        v, w = self.controller.step(self.mission, lane, self.age(self.lane_time),
+                                    self.pose, self.age(self.pose_time), self.speed)
         cmd = Twist()
-
-        if self.mission_state in (LANE_FOLLOW_RIGHT, LANE_FOLLOW_LEFT):
-            v = _clamp(self.v_target, 0.0, self.v_max)
-            now_s = self.get_clock().now().nanoseconds * 1e-9
-            lane_fresh = (self.lane is not None) and ((now_s - self.lane_rx_time_s) < 0.5)
-
-            if lane_fresh:
-                # Positive lateral_offset / heading_error => lane is to the right => steer right (omega < 0).
-                omega = -(
-                    self.k_heading * float(self.lane.heading_error)
-                    + math.atan2(self.k_cross_track * float(self.lane.lateral_offset), v + self.k_soft)
-                )
-            elif self.has_state:
-                # Fallback if camera momentarily loses tape: hold target lane y & zero yaw via /state_estimate.
-                target_y = self.lane_width if self.mission_state == LANE_FOLLOW_LEFT else 0.0
-                omega = self._lane_change_omega(target_y)
-            else:
-                omega = 0.0
-
-            cmd.linear.x = v
-            cmd.angular.z = _clamp(omega, -self.omega_max, self.omega_max)
-
-        elif self.mission_state == LANE_CHANGE_LEFT:
-            cmd.linear.x = _clamp(self.v_target * 0.85, 0.0, self.v_max)
-            cmd.angular.z = _clamp(self._lane_change_omega(self.lane_width), -self.omega_max, self.omega_max)
-
-        elif self.mission_state == LANE_CHANGE_RIGHT:
-            cmd.linear.x = _clamp(self.v_target * 0.85, 0.0, self.v_max)
-            cmd.angular.z = _clamp(self._lane_change_omega(0.0), -self.omega_max, self.omega_max)
-
-        # IDLE, OBSTACLE_STOP, FINISHED, FAULT => zero Twist()
+        cmd.linear.x = v
+        cmd.angular.z = w
         self.cmd_pub.publish(cmd)
 
 

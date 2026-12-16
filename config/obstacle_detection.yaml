@@ -8,7 +8,8 @@ obstacle_detection_node:
     state_estimate_topic: "/state_estimate"
 
     min_valid_range_m: 0.05       # ignore ultrasonic readings closer than 5 cm (ringing/noise)
-    detect_distance_m: 1.20       # report obstacle when filtered range <= 1.20 m
+    detect_distance_m: 2.8       # report obstacle when filtered range <= 2.50 m
+                                  # (must exceed control's computed trigger, 1.84 m at 0.55 m/s)
     filter_window: 5              # median filter window size (samples)
     confirm_hits: 3               # consecutive in-range readings to confirm obstacle
     clear_misses: 3               # consecutive clear readings to clear obstacle

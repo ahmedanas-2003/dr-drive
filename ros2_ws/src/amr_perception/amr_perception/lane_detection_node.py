@@ -57,6 +57,14 @@ class LaneDetectionNode(Node):
         self.resize_height = int(
             self._require_param('resize_height', Parameter.Type.INTEGER)
         )
+        # Horizontal field of view: gives the depth of each scan row, so heading is in metres
+        self.camera_hfov_rad = float(
+            self._require_param('camera_hfov_rad', Parameter.Type.DOUBLE)
+        )
+        # A dark group wider than this x the gap to its neighbour is a box, not tape
+        self.max_line_width_ratio = float(
+            self._require_param('max_line_width_ratio', Parameter.Type.DOUBLE)
+        )
 
         image_topic = str(
             self._require_param('image_topic', Parameter.Type.STRING)
@@ -126,6 +134,15 @@ class LaneDetectionNode(Node):
         # Select the two lines closest to the camera centerline regardless of side
         # so detection still works even if the robot drifts outside its lane.
         centers = [int(np.mean(g)) for g in groups]
+        widths = [int(g[-1] - g[0] + 1) for g in groups]
+        keep = []
+        for i, (c, w) in enumerate(zip(centers, widths)):
+            gaps_to_others = [abs(c - c2) for j, c2 in enumerate(centers) if j != i]
+            if w <= self.max_line_width_ratio * min(gaps_to_others):
+                keep.append(c)
+        centers = keep
+        if len(centers) < 2:
+            return None, None
         mid_x = binary_mask.shape[1] // 2
         closest_two = sorted(centers, key=lambda c: abs(c - mid_x))[:2]
 
@@ -183,10 +200,11 @@ class LaneDetectionNode(Node):
 
         if bottom_row_y is not None:
             for current_row_y in range(0, bottom_row_y - self.min_vertical_gap_px, self.row_step_px):
-                center_x, _ = self._get_lane_center(mask, current_row_y)
+                center_x, width_px = self._get_lane_center(mask, current_row_y)
                 if center_x is not None:
                     top_row_y = current_row_y
                     top_lane_center_x = center_x
+                    top_lane_width_px = width_px
                     break
 
         output_image = roi.copy()
@@ -199,11 +217,18 @@ class LaneDetectionNode(Node):
             # Positive offset: lane center is to the right of the robot.
             lateral_offset_meters = (bottom_lane_center_x - robot_center_x) * meters_per_pixel
 
-            # Angle of the lane centerline relative to the robot's forward (vertical) axis.
-            heading_error_radians = np.arctan2(
-                top_lane_center_x - bottom_lane_center_x,
-                bottom_row_y - top_row_y
-            )
+            # Angle of the lane centerline relative to the robot's forward axis, in metres:
+            # sideways position of each point from its own row scale, depth from the lane
+            # width (depth = focal_px * lane_width / lane_width_px). Pixel slopes are not
+            # used: perspective makes them non-zero for a robot that is only off-centre.
+            focal_px = (roi_width / 2.0) / np.tan(self.camera_hfov_rad / 2.0)
+            lane_m = self.real_lane_width_meters
+            side_bottom = (bottom_lane_center_x - robot_center_x) * lane_m / lane_width_px
+            side_top = (top_lane_center_x - robot_center_x) * lane_m / top_lane_width_px
+            depth_bottom = focal_px * lane_m / lane_width_px
+            depth_top = focal_px * lane_m / top_lane_width_px
+            heading_error_radians = np.arctan2(side_top - side_bottom,
+                                               max(depth_top - depth_bottom, 1e-3))
 
             # Debug overlay: blue = robot centerline, yellow = detected lane centerline,
             # red dots = bottom and top anchor points.
