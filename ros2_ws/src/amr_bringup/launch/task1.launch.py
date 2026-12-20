@@ -26,6 +26,14 @@ def generate_launch_description():
                               description='Initial lateral spawn offset (m)'),
         DeclareLaunchArgument('yaw', default_value='0.0',
                               description='Initial heading spawn offset (rad)'),
+        DeclareLaunchArgument('randomize', default_value='false',
+                              description='Randomize initial spawn y and yaw on every launch'),
+        DeclareLaunchArgument('y_range', default_value='0.035',
+                              description='Max random lateral offset (m) when randomize:=true'),
+        DeclareLaunchArgument('yaw_range', default_value='0.06',
+                              description='Max random yaw offset (rad) when randomize:=true'),
+        DeclareLaunchArgument('seed', default_value='',
+                              description='Optional RNG seed for reproducible randomized runs'),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(bringup_share, 'launch', 'sim_full.launch.py')),
@@ -34,6 +42,10 @@ def generate_launch_description():
                 'gui': LaunchConfiguration('gui'),
                 'y': LaunchConfiguration('y'),
                 'yaw': LaunchConfiguration('yaw'),
+                'randomize': LaunchConfiguration('randomize'),
+                'y_range': LaunchConfiguration('y_range'),
+                'yaw_range': LaunchConfiguration('yaw_range'),
+                'seed': LaunchConfiguration('seed'),
             }.items(),
         ),
         # Progress-day views: node/topic graph and what the camera detects

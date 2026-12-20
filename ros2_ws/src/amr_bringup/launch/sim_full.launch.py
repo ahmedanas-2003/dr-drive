@@ -33,6 +33,26 @@ def generate_launch_description():
         default_value='0.0',
         description='Initial yaw spawn offset (rad) for heading recovery tests',
     )
+    randomize_arg = DeclareLaunchArgument(
+        'randomize',
+        default_value='false',
+        description='Randomize initial spawn y and yaw on every launch',
+    )
+    y_range_arg = DeclareLaunchArgument(
+        'y_range',
+        default_value='0.035',
+        description='Max random lateral offset (m) when randomize:=true',
+    )
+    yaw_range_arg = DeclareLaunchArgument(
+        'yaw_range',
+        default_value='0.06',
+        description='Max random yaw offset (rad) when randomize:=true',
+    )
+    seed_arg = DeclareLaunchArgument(
+        'seed',
+        default_value='',
+        description='Optional integer seed for reproducible randomized runs',
+    )
 
     sim_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -43,6 +63,10 @@ def generate_launch_description():
             'gui': LaunchConfiguration('gui'),
             'y': LaunchConfiguration('y'),
             'yaw': LaunchConfiguration('yaw'),
+            'randomize': LaunchConfiguration('randomize'),
+            'y_range': LaunchConfiguration('y_range'),
+            'yaw_range': LaunchConfiguration('yaw_range'),
+            'seed': LaunchConfiguration('seed'),
         }.items(),
     )
 
@@ -57,6 +81,10 @@ def generate_launch_description():
         gui_arg,
         y_arg,
         yaw_arg,
+        randomize_arg,
+        y_range_arg,
+        yaw_range_arg,
+        seed_arg,
         sim_launch,
         core_launch,
     ])
