@@ -1,0 +1,42 @@
+# ROS 2 Humble + Gazebo Classic 11 container for AMR-LNS (dr-drive)
+# Allows teammates on Ubuntu 24.04 (ROS 2 Jazzy) to run the exact Humble + Gazebo Classic 11
+# stack used by the team without touching their host OS or Jazzy workspace.
+
+FROM osrf/ros:humble-desktop
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=humble
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3-colcon-common-extensions \
+    python3-pytest \
+    python3-opencv \
+    python3-numpy \
+    python3-yaml \
+    python3-serial \
+    ros-humble-cv-bridge \
+    ros-humble-tf2-ros \
+    ros-humble-tf2-tools \
+    ros-humble-robot-state-publisher \
+    ros-humble-joint-state-publisher-gui \
+    ros-humble-xacro \
+    ros-humble-rviz2 \
+    ros-humble-rqt-image-view \
+    ros-humble-rqt-graph \
+    ros-humble-gazebo-ros-pkgs \
+    libgl1-mesa-glx \
+    libgl1-mesa-dri \
+    mesa-utils \
+    psmisc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Auto-source ROS 2 Humble and isolated Docker build space (install_humble) in every shell
+RUN echo '\n# AMR-LNS Humble Docker environment' >> /etc/bash.bashrc \
+    && echo 'source /opt/ros/humble/setup.bash' >> /etc/bash.bashrc \
+    && echo 'if [ -f /workspace/dr-drive/ros2_ws/install_humble/setup.bash ]; then' >> /etc/bash.bashrc \
+    && echo '  source /workspace/dr-drive/ros2_ws/install_humble/setup.bash' >> /etc/bash.bashrc \
+    && echo 'fi' >> /etc/bash.bashrc \
+    && echo 'alias amr-build="cd /workspace/dr-drive/ros2_ws && colcon build --build-base build_humble --install-base install_humble --log-base log_humble --symlink-install && source install_humble/setup.bash"' >> /etc/bash.bashrc
+
+WORKDIR /workspace/dr-drive/ros2_ws
+CMD ["bash"]
