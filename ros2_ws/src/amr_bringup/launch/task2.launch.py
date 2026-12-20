@@ -22,10 +22,19 @@ def generate_launch_description():
         DeclareLaunchArgument('gui', default_value='true', description='Gazebo GUI'),
         DeclareLaunchArgument('demo', default_value='false',
                               description='Also open rqt_graph and the lane debug image'),
+        DeclareLaunchArgument('y', default_value='0.0',
+                              description='Initial lateral spawn offset (m)'),
+        DeclareLaunchArgument('yaw', default_value='0.0',
+                              description='Initial heading spawn offset (rad)'),
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(bringup_share, 'launch', 'sim_full.launch.py')),
-            launch_arguments={'world': 'two_lane', 'gui': LaunchConfiguration('gui')}.items(),
+            launch_arguments={
+                'world': 'two_lane',
+                'gui': LaunchConfiguration('gui'),
+                'y': LaunchConfiguration('y'),
+                'yaw': LaunchConfiguration('yaw'),
+            }.items(),
         ),
         # Progress-day views: node/topic graph and what the camera detects
         ExecuteProcess(cmd=['rqt_graph'], condition=IfCondition(demo), output='screen'),

@@ -30,16 +30,20 @@ class MotionController:
         if lane is not None:
             lane = (p['lane_offset_sign'] * lane[0], p['lane_heading_sign'] * lane[1], lane[2])
         # A new lane change starts when we move from following into a changing state:
-        # remember where it starts; the path shifts one lane width left or right.
+        # remember where it starts (including entry yaw0 to prevent odom-offset drift);
+        # the path shifts one lane width left or right.
         if mission in ms.CHANGING and self.prev_mission in ms.FOLLOWING:
             shift = p['lane_width'] if mission == ms.LANE_CHANGE_LEFT else -p['lane_width']
-            self.plan = (pose[0], pose[1], shift) if pose is not None else None
+            self.plan = (pose[0], pose[1], shift, pose[2]) if pose is not None else None
         self.prev_mission = mission
 
         v, w = 0.0, 0.0                                   # default: stopped
         if mission in ms.DRIVING:
             fresh = pose_age is not None and pose_age <= p['pose_timeout']
-            v_cmd = self.speed_pi.update(p['v_target'], speed if fresh else None, self.dt)
+            v_ref = p['v_target']
+            if mission in ms.CHANGING:
+                v_ref = v_ref * p.get('lane_change_speed_scale', 1.0)
+            v_cmd = self.speed_pi.update(v_ref, speed if fresh else None, self.dt)
             if mission in ms.FOLLOWING and lane is not None:
                 v, w = lane_follow_command(lane[0], lane[1], lane[2], lane_age, p, v_cmd)
             elif mission in ms.CHANGING and self.plan is not None:

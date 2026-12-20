@@ -92,6 +92,7 @@ def load_control_params(config_dir):
         'settle_tolerance': lc['settle_tolerance'],
         'change_length': change_length,
         'settle_extra': lc['settle_extra'],
+        'lane_change_speed_scale': lc.get('speed_scale', 1.0),
         # obstacles
         'obstacle_confirm': obs['confirm_count'],
         'obstacle_conf_min': obs['confidence_min'],

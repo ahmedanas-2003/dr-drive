@@ -85,7 +85,9 @@ def lane_change_command(pose, plan, pose_age, p, v=None):
     """
     One control step during a lane change, steering along the planned path.
 
-    pose = (x, y, yaw) from /state_estimate, plan = (x0, y0, shift).
+    pose = (x, y, yaw) from /state_estimate, plan = (x0, y0, shift) or (x0, y0, shift, yaw0).
+    When yaw0 is provided, displacement and heading are projected into the entry-aligned frame
+    so any initial odom-vs-world heading misalignment never causes post-switch lateral drift.
     The same Stanley law is used, but the errors come from odometry and the path,
     not from the camera (the camera's lane jumps when the middle tape passes under).
     A feed-forward term v * curvature adds the turn the path itself needs, so Stanley
@@ -95,11 +97,23 @@ def lane_change_command(pose, plan, pose_age, p, v=None):
     if pose is None or pose_age is None or pose_age > p['pose_timeout']:
         return 0.0, 0.0
     x, y, yaw = pose
-    x0, y0, shift = plan
-    y_ref, heading_ref, curvature_ref = lane_change_reference(
-        x, x0, y0, shift, p['change_length'])
-    e_y = y_ref - y                                  # + when the robot is RIGHT of the path
-    e_psi = math.atan2(math.sin(heading_ref - yaw), math.cos(heading_ref - yaw))
+    if len(plan) == 4:
+        x0, y0, shift, yaw0 = plan
+        dx, dy = x - x0, y - y0
+        c0, s0 = math.cos(yaw0), math.sin(yaw0)
+        x_loc = dx * c0 + dy * s0
+        y_loc = -dx * s0 + dy * c0
+        yaw_loc = math.atan2(math.sin(yaw - yaw0), math.cos(yaw - yaw0))
+        y_ref, heading_ref, curvature_ref = lane_change_reference(
+            x_loc, 0.0, 0.0, shift, p['change_length'])
+        e_y = y_ref - y_loc
+        e_psi = math.atan2(math.sin(heading_ref - yaw_loc), math.cos(heading_ref - yaw_loc))
+    else:
+        x0, y0, shift = plan
+        y_ref, heading_ref, curvature_ref = lane_change_reference(
+            x, x0, y0, shift, p['change_length'])
+        e_y = y_ref - y                              # + when the robot is RIGHT of the path
+        e_psi = math.atan2(math.sin(heading_ref - yaw), math.cos(heading_ref - yaw))
     v = p['v_target'] if v is None else v
     omega = v * curvature_ref + \
         stanley_omega(e_y, e_psi, v, p['k_heading'], p['k_cross_track'], p['k_soft'])

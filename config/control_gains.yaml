@@ -27,6 +27,7 @@ control:
     length: 1.0                   # m, MINIMUM travel for the 0.40 m shift; longer at higher speed
     clearance: 0.2    # m to the box when the change is complete
     settle_extra: 0.5             # m of extra travel after which the change ends even if not settled
+    speed_scale: 0.85             # fraction of v_target during lane switch (adaptive slowdown)
 
   # Obstacle handling (ultrasonic, via /perception/obstacles)
   obstacle:
@@ -39,7 +40,7 @@ control:
 
   # Mission
   mission:
-    finish_margin: 0.50           # m past 10 m: cross the line at full speed, then stop (TA)
+    finish_margin: 0.70           # m past 10 m: cross the line at full speed even under wheel slip
     start_delay: 2.0              # s after start-up before leaving IDLE (IMU gyro-bias calibration)
 
   # How control reads /perception/lane from amr_perception

@@ -38,6 +38,17 @@ def test_lane_change_stops_without_fresh_pose():
     assert lane_change_command((2.2, 0.0, 0.0), (2.0, 0.0, 0.4), 1.0, P) == (0.0, 0.0)
 
 
+def test_entry_yaw_aligned_lane_change_ignores_odom_heading_offset():
+    """A 4-tuple plan rotated by yaw0 gives identical omega to an unrotated plan."""
+    yaw0 = 0.08  # ~4.6 deg initial odom-vs-world misalignment
+    c0, s0 = math.cos(yaw0), math.sin(yaw0)
+    # 0.30 m forward along entry heading, 0.05 m left of entry heading
+    dx, dy = 0.30 * c0 - 0.05 * s0, 0.30 * s0 + 0.05 * c0
+    _, w_unrotated = lane_change_command((2.30, 0.05, 0.02), (2.0, 0.0, 0.40, 0.0), 0.0, P)
+    _, w_rotated = lane_change_command((2.0 + dx, dy, yaw0 + 0.02), (2.0, 0.0, 0.40, yaw0), 0.0, P)
+    assert math.isclose(w_rotated, w_unrotated, abs_tol=1e-9)
+
+
 def test_speed_pi_passes_through_without_measurement():
     pi = SpeedPI(1.0, 0.1, 0.60)
     assert pi.update(0.35, None, 0.05) == 0.35

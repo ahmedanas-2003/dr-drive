@@ -23,6 +23,16 @@ def generate_launch_description():
         default_value='true',
         description='Start Gazebo GUI client',
     )
+    y_arg = DeclareLaunchArgument(
+        'y',
+        default_value='0.0',
+        description='Initial lateral spawn offset (m) for disturbance/recovery tests',
+    )
+    yaw_arg = DeclareLaunchArgument(
+        'yaw',
+        default_value='0.0',
+        description='Initial yaw spawn offset (rad) for heading recovery tests',
+    )
 
     sim_launch = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -31,6 +41,8 @@ def generate_launch_description():
         launch_arguments={
             'world': LaunchConfiguration('world'),
             'gui': LaunchConfiguration('gui'),
+            'y': LaunchConfiguration('y'),
+            'yaw': LaunchConfiguration('yaw'),
         }.items(),
     )
 
@@ -43,6 +55,8 @@ def generate_launch_description():
     return LaunchDescription([
         world_arg,
         gui_arg,
+        y_arg,
+        yaw_arg,
         sim_launch,
         core_launch,
     ])
